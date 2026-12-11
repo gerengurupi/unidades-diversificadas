@@ -296,7 +296,8 @@ function abaUnidades() {
   var linhas = UNI.map(function (u, k) {
     return h('tr', { class:'clicavel', onclick: function () { editar(k); } }, [
       h('td', { style:'font-size:1.4rem', text: u.icone || '📘' }),
-      h('td', {}, [h('b', { text: u.titulo }), h('div', { class:'sub', text: u.professor }), u.obs ? h('div', { class:'obs-interna', text:'⚠ ' + u.obs }) : null]),
+      h('td', {}, [h('b', { text: u.titulo }), h('div', { class:'sub', text: u.professor }), u.obs ? h('div', { class:'obs-interna', text:'⚠ ' + u.obs }) : null,
+        h('button', { class:'btn sec peq', style:'margin-top:6px', text:'Duplicar', onclick: function (ev) { ev.stopPropagation(); duplicar(k); } })]),
       h('td', { text: (u.dia || '–') + (u.horario ? ' · ' + u.horario : '') }),
       h('td', { text: publicoUD({ series: listaTxt(u.series), cursos: listaTxt(u.cursos) }) }),
       h('td', { class:'num', text: (cont[u.id] || 0) + ' / ' + u.vagas }),
@@ -315,6 +316,13 @@ function abaUnidades() {
 }
 function listaTxt(v) { return Array.isArray(v) ? v : String(v || '').split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean); }
 function slug(t) { return semAcento(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'unidade'; }
+/** Abre uma cópia da unidade como nova: sem código (ganha outro no OK) e sem os inscritos; o × descarta. */
+function duplicar(k) {
+  var c = JSON.parse(JSON.stringify(UNI[k]));
+  c.id = ''; delete c.inscritos; c.titulo += ' (cópia)';
+  UNI.splice(k + 1, 0, c);
+  editar(k + 1, true);
+}
 
 function editar(k, nova) {
   var u = UNI[k], campos = {};
