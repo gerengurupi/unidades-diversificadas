@@ -185,7 +185,7 @@ function abaInicio() {
 /* ---------- Alunos ---------- */
 var COLS = { matricula: ['matricula'], nome: ['nome', 'nome do aluno', 'aluno', 'estudante'], curso: ['descricao do curso', 'curso'],
              nasc: ['data de nascimento', 'data nascimento', 'nascimento', 'dt. nascimento'], situacao: ['situacao no curso', 'situacao'],
-             serie: ['serie', 'ano', 'periodo', 'periodo letivo', 'ano/serie'] };
+             serie: ['serie', 'periodo atual', 'ano', 'periodo', 'periodo letivo', 'ano/serie'] };
 var ATIVAS = ['matriculado', 'matricula vinculo institucional'];
 function dataTxt(v) {
   if (v instanceof Date) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(v.getDate()) + '/' + p(v.getMonth() + 1) + '/' + v.getFullYear(); }
@@ -229,7 +229,7 @@ function selecionados() {
 function abaAlunos() {
   var entrada = h('input', { type:'file', accept:'.xlsx,.xls,.csv' });
   var caixa = h('label', { class:'arquivo' }, [entrada, h('b', { text:'Escolha ou arraste aqui o relatório de alunos do SUAP' }),
-    h('div', { class:'sub', text:'Mesmo relatório da Avaliação Docente: Matrícula, Nome, Código Curso, Data de Nascimento, Descrição do Curso, Situação no Curso.' })]);
+    h('div', { class:'sub', text:'Mesmo relatório da Avaliação Docente: Matrícula, Nome, Código Curso, Data de Nascimento, Descrição do Curso, Situação no Curso. Com a coluna Período Atual, a série vem dela.' })]);
   var ler = function (f) { if (!f) return; ocupado(h('button'), '', lerAlunos(f)).then(function (r) { ARQ = r; abaAlunos(); }).catch(falha); };
   entrada.onchange = function () { ler(entrada.files[0]); };
   caixa.ondragover = function (ev) { ev.preventDefault(); caixa.classList.add('sobre'); };
