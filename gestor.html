@@ -29,7 +29,7 @@ var UNI = null;               // cópia das unidades em edição (só vai para o
 var ALT_UNI = false;          // há alteração não salva nas unidades
 var ARQ = null;               // relatório de alunos lido e ainda não enviado
 var app = document.getElementById('app'), modalEl = document.getElementById('modal');
-var ABAS = [['inicio', 'Início'], ['alunos', 'Alunos'], ['unidades', 'Unidades'], ['inscricoes', 'Inscrições'], ['config', 'Configurações']];
+var ABAS = [['inicio', 'Início'], ['alunos', 'Alunos'], ['unidades', 'Unidades'], ['inscricoes', 'Inscrições'], ['semud', 'Sem UD'], ['config', 'Configurações']];
 
 try { TOKEN = sessionStorage.getItem('ud_gestor') || ''; } catch (e) {}
 function guardarToken(t) { TOKEN = t || ''; try { if (TOKEN) sessionStorage.setItem('ud_gestor', TOKEN); else sessionStorage.removeItem('ud_gestor'); } catch (e) {} }
@@ -143,7 +143,7 @@ function desenharAbas() {
 }
 
 function mostrarAba() {
-  ({ inicio: abaInicio, alunos: abaAlunos, unidades: abaUnidades, inscricoes: abaInscricoes, config: abaConfig })[ABA]();
+  ({ inicio: abaInicio, alunos: abaAlunos, unidades: abaUnidades, inscricoes: abaInscricoes, semud: abaSemUD, config: abaConfig })[ABA]();
 }
 
 /* ---------- Início ---------- */
@@ -406,7 +406,8 @@ function abaInscricoes() {
       h('button', { class:'btn sec peq', style:'margin-left:8px', text:'Atualizar', onclick: function (ev) { ocupado(ev.target, 'Atualizando…', abrirPainel()); } })]),
     h('div', { class:'cartao' }, blocos),
     h('div', { class:'cartao' }, [h('h3', { text:'Sem inscrição: ' + semInsc.length + ' aluno(s)' }),
-      h('p', { class:'sub', text:'Estão na planilha Excel (aba "Sem inscrição"), para a Gerência distribuir nas vagas que sobrarem.' })])
+      h('p', { class:'sub', text:'Na aba "Sem UD" eles aparecem separados por curso, para inscrever ou gerar o relatório do coordenador. Também vão na planilha Excel.' }),
+      h('button', { class:'btn sec peq', text:'Ver e inscrever', onclick: function () { ABA = 'semud'; desenharAbas(); mostrarAba(); window.scrollTo(0, 0); } })])
   ]);
 }
 
@@ -438,6 +439,145 @@ function inscreverManual() {
   busca.focus();
 }
 
+/* ---------- Sem UD: alunos sem inscrição, por curso ---------- */
+var SEM = { curso: '', busca: '', abertos: {} };     // o que está escolhido na aba (continua depois de gravar)
+function quantosPorUnidade() { var n = {}; P.inscricoes.forEach(function (i) { n[i.id] = (n[i.id] || 0) + 1; }); return n; }
+function porSerieNome(a, b) { return String(a.serie).localeCompare(String(b.serie)) || porNome(a, b); }
+/** [{curso, alunos}] de quem está na lista de aptos e não tem inscrição. */
+function semInscricaoPorCurso() {
+  var com = {}, g = {};
+  P.inscricoes.forEach(function (i) { com[i.matricula] = true; });
+  P.alunos.forEach(function (a) { if (!com[a.matricula]) (g[a.curso || 'Sem curso'] = g[a.curso || 'Sem curso'] || []).push(a); });
+  return Object.keys(g).sort(function (a, b) { return a.localeCompare(b, 'pt'); }).map(function (c) { return { curso: c, alunos: g[c].sort(porSerieNome) }; });
+}
+/** A mesma regra do servidor para série e curso: '' = o aluno pode. */
+function foraDoPublico(u, a) {
+  var ss = listaTxt(u.series).map(String), cs = listaTxt(u.cursos);
+  if (ss.length && a.serie && ss.indexOf(String(a.serie)) < 0) return 'só para ' + textoSeries(ss);
+  if (cs.length && !cs.some(function (c) { return semAcento(a.curso).indexOf(semAcento(c)) >= 0; })) return 'só para ' + cs.join(', ');
+  return '';
+}
+
+function abaSemUD() {
+  var grupos = semInscricaoPorCurso(), total = grupos.reduce(function (n, g) { return n + g.alunos.length; }, 0);
+  if (SEM.curso && !grupos.some(function (g) { return g.curso === SEM.curso; })) SEM.curso = '';
+  var lista = h('div'), bPdf = h('button', { class:'btn peq' });
+  var sel = h('select', {}, [h('option', { value:'', text:'Todos os cursos (' + total + ')' })]
+    .concat(grupos.map(function (g) { return h('option', { value: g.curso, text: g.curso + ' (' + g.alunos.length + ')' }); })));
+  sel.value = SEM.curso;
+  var busca = h('input', { type:'text', placeholder:'Nome ou matrícula', value: SEM.busca });
+  var escolhidos = function () { return grupos.filter(function (g) { return !SEM.curso || g.curso === SEM.curso; }); };
+  var desenhar = function () {
+    var t = semAcento(SEM.busca);
+    bPdf.textContent = SEM.curso ? 'PDF do curso escolhido' : 'PDF de todos os cursos';
+    lista.innerHTML = '';
+    escolhidos().forEach(function (g) {
+      var als = g.alunos.filter(function (a) { return !t || semAcento(a.nome).indexOf(t) >= 0 || semAcento(a.matricula).indexOf(t) >= 0; });
+      if (!als.length) return;
+      var det = h('details', { class:'turma curso', 'data-curso': g.curso, open: !!(SEM.curso || t || SEM.abertos[g.curso]) });
+      det.appendChild(h('summary', { onclick: function () { SEM.abertos[g.curso] = !det.open; } }, [g.curso + ' ', h('span', { class:'selo neutro', text: String(g.alunos.length) })]));
+      det.appendChild(h('button', { class:'btn sec peq', style:'margin-top:8px', text:'PDF para o coordenador', onclick: function (ev) { relatorioSemUD(ev.target, [g]); } }));
+      als.forEach(function (a) {
+        det.appendChild(h('button', { class:'opcao', onclick: function () { escolherUD(a); } }, [
+          h('div', {}, [h('div', { class:'tit', text: a.nome }), h('div', { class:'det', text: a.matricula + (a.serie ? ' · ' + a.serie + 'ª série' : '') })]),
+          h('span', { class:'seta', text:'›' })]));
+      });
+      lista.appendChild(det);
+    });
+    if (!lista.children.length) lista.appendChild(h('p', { class:'sub', text: total ? 'Nenhum aluno com esse nome ou matrícula.' : 'Todos os alunos da lista já estão inscritos. 🎉' }));
+  };
+  sel.onchange = function () { SEM.curso = sel.value; desenhar(); };
+  busca.oninput = function () { SEM.busca = busca.value; desenhar(); };
+  bPdf.onclick = function () { relatorioSemUD(bPdf, escolhidos()); };
+  var bZip = h('button', { class:'btn sec peq', text:'Um PDF por curso (.zip)', onclick: function () { ocupado(bZip, 'Gerando…', zipSemUD(grupos)).catch(falha); } });
+  desenhar();
+  tela([
+    h('div', { class:'cartao' }, [h('h2', { text:'Sem UD: ' + total + ' aluno(s)' }),
+      h('p', { class:'sub', text:'Toque no nome para ver as unidades e inscrever. Os PDFs são para enviar ao coordenador de cada curso (têm matrícula: uso interno).' }),
+      total ? h('div', { class:'ferramentas' }, [sel, busca, h('span', { class:'espaco' }), h('button', { class:'btn sec peq', text:'Atualizar', onclick: function (ev) { ocupado(ev.target, 'Atualizando…', abrirPainel()); } })]) : null,
+      total ? h('div', { class:'ferramentas' }, [bPdf, bZip]) : null]),
+    h('div', { class:'cartao' }, [lista])
+  ]);
+}
+
+/** As unidades para um aluno: primeiro as que ele pode escolher; as outras ficam recolhidas (o gestor ainda pode). */
+function escolherUD(a) {
+  var n = quantosPorUnidade(), livres = [], outras = [], botoes = [];
+  P.unidades.filter(function (u) { return u.ativa; }).forEach(function (u) {
+    var resta = u.vagas - (n[u.id] || 0), motivos = [foraDoPublico(u, a), resta > 0 ? '' : 'não tem mais vaga'].filter(Boolean);
+    var b = h('button', { class:'opcao', 'data-id': u.id, onclick: function () { inscreverSemUD(a, u, motivos, botoes); } }, [
+      h('div', { style:'font-size:1.4rem', text: u.icone || '📘' }),
+      h('div', {}, [h('div', { class:'tit', text: u.titulo }),
+        h('div', { class:'det', text: (u.dia || 'dia a definir') + (u.horario ? ' · ' + u.horario : '') + ' · ' + u.professor }),
+        h('div', { class:'det', text: motivos.length ? motivos.join(' · ') : 'restam ' + resta + ' de ' + u.vagas + ' vagas' })]),
+      h('span', { class:'seta', text:'›' })]);
+    botoes.push(b);
+    (motivos.length ? outras : livres).push(b);
+  });
+  abrirModal([h('button', { class:'fechar', text:'×', onclick: fecharModal }), h('h2', { text: a.nome }),
+    h('p', { class:'sub', text: a.matricula + ' · ' + a.curso + (a.serie ? ' · ' + a.serie + 'ª série' : '') }),
+    h('h3', { text:'Pode escolher (' + livres.length + ')' })]
+    .concat(livres.length ? livres : [h('p', { class:'sub', text:'Nenhuma unidade com vaga para a série e o curso deste aluno.' })])
+    .concat(outras.length ? [h('details', { class:'turma', style:'margin-top:12px' }, [h('summary', { text:'Sem vaga ou fora da série/curso (' + outras.length + ')' })].concat(outras))] : []));
+}
+
+function inscreverSemUD(a, u, motivos, botoes) {
+  if (!confirm('Inscrever ' + a.nome + ' em "' + u.titulo + '"?' + (motivos.length ? '\n\nAtenção: ' + motivos.join('; ') + '.' : ''))) return;
+  var liga = function (v) { botoes.forEach(function (b) { b.disabled = !v; }); };
+  liga(false); aviso('Gravando…');
+  chamar('inscreverGestor', { matricula: a.matricula, unidade: u.id })
+    .then(function () { fecharModal(); aviso(a.nome + ' inscrito(a) em ' + u.titulo + '.'); return abrirPainel(); })
+    .catch(function (e) { liga(true); falha(e); });
+}
+
+/** Relatório para o coordenador: um curso por página, com nome, série e matrícula. */
+function pdfSemUD(grupos) {
+  return Promise.all([carregarScript('lib/jspdf.umd.min.js'), carregarBrasao()]).then(function () {
+    var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    grupos.forEach(function (g, ig) {
+      if (ig) doc.addPage();
+      var y;
+      var cabecalho = function (cont) {
+        y = cont ? 14 : cabecalhoOficial(doc, 'ESTUDANTES SEM INSCRIÇÃO');
+        doc.setFillColor(47, 158, 65); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+        doc.roundedRect(20, y, 170, 11, 2, 2, 'F'); doc.text(doc.splitTextToSize('Curso: ' + g.curso + (cont ? ' (continuação)' : ''), 160)[0], 25, y + 7); y += 17;
+        doc.setTextColor(30, 40, 36); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+        if (!cont) {
+          doc.text('Estudantes do curso que ainda não estão inscritos em nenhuma unidade diversificada: ' + g.alunos.length + '.', 20, y); y += 7;
+        }
+        doc.setFont('helvetica', 'bold'); doc.setFillColor(232, 238, 234); doc.rect(20, y, 170, 7, 'F');
+        doc.text('Nº', 24, y + 5); doc.text('Nome', 34, y + 5); doc.text('Série', 138, y + 5); doc.text('Matrícula', 153, y + 5); y += 7;
+        doc.setFont('helvetica', 'normal');
+      };
+      cabecalho(false);
+      g.alunos.forEach(function (a, k) {
+        if (y > 278) { doc.addPage(); cabecalho(true); }
+        if (k % 2) { doc.setFillColor(246, 249, 247); doc.rect(20, y, 170, 6.4, 'F'); }
+        doc.text(String(k + 1), 24, y + 4.5);
+        doc.text(doc.splitTextToSize(a.nome, 100)[0], 34, y + 4.5);
+        doc.text(a.serie ? a.serie + 'ª' : '', 138, y + 4.5);
+        doc.text(a.matricula, 153, y + 4.5);
+        y += 6.4;
+      });
+    });
+    rodapes(doc, 'Uso interno · ');
+    return doc;
+  });
+}
+function relatorioSemUD(botao, grupos) {
+  var nome = 'Sem UD - ' + (grupos.length === 1 ? grupos[0].curso : 'todos os cursos') + ' ' + P.config.semestre.replace('/', '-');
+  ocupado(botao, 'Gerando…', pdfSemUD(grupos)).then(function (doc) { baixar(doc.output('blob'), nomeArquivo(nome) + '.pdf'); }).catch(falha);
+}
+function zipSemUD(grupos) {
+  return carregarScript('lib/jszip.min.js').then(function () {
+    var zip = new JSZip();
+    return grupos.reduce(function (pr, g) {
+      return pr.then(function () { return pdfSemUD([g]); }).then(function (doc) { zip.file(nomeArquivo('Sem UD - ' + g.curso) + '.pdf', doc.output('arraybuffer')); });
+    }, Promise.resolve()).then(function () { return zip.generateAsync({ type:'blob' }); })
+      .then(function (b) { baixar(b, 'Sem UD por curso ' + P.config.semestre.replace('/', '-') + '.zip'); });
+  });
+}
+
 /* ---------- PDF das listas (só nome e curso) ---------- */
 var brasao = null;
 function carregarBrasao() {
@@ -446,29 +586,40 @@ function carregarBrasao() {
     return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { brasao = f.result; ok(brasao); }; f.readAsDataURL(b); });
   }).catch(function () { brasao = ''; return ''; });
 }
+/** Brasão, órgãos e título no alto da página; devolve a altura em que o conteúdo começa. */
+function cabecalhoOficial(doc, assunto) {
+  var y = 14;
+  doc.setTextColor(30, 40, 36);
+  if (brasao) { doc.addImage(brasao, 'JPEG', 96, y, 18, 18); y += 21; }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text('MINISTÉRIO DA EDUCAÇÃO', 105, y, { align:'center' }); y += 4.5;
+  doc.setFont('helvetica', 'normal');
+  doc.text('INSTITUTO FEDERAL DO TOCANTINS – CAMPUS ' + String(P.config.campus || 'Gurupi').toUpperCase(), 105, y, { align:'center' }); y += 4.5;
+  doc.text('GERÊNCIA DE ENSINO', 105, y, { align:'center' }); y += 8;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+  doc.text('UNIDADES DIVERSIFICADAS ' + P.config.semestre + ' – ' + assunto, 105, y, { align:'center' }); y += 6;
+  return y;
+}
+/** Data e número de página no pé de todas as páginas. */
+function rodapes(doc, antes) {
+  var hoje = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var dataTxt = p2(hoje.getDate()) + '/' + p2(hoje.getMonth() + 1) + '/' + hoje.getFullYear(), n = doc.getNumberOfPages();
+  for (var pg = 1; pg <= n; pg++) {
+    doc.setPage(pg); doc.setFontSize(8); doc.setTextColor(120, 128, 124);
+    doc.text((antes || '') + 'Gerado em ' + dataTxt + ' · página ' + pg + ' de ' + n, 105, 291, { align:'center' });
+  }
+}
 function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 /** ids = null: todas as unidades ativas ou com inscritos, cada uma começando em página nova. */
 function pdfListas(ids) {
   return Promise.all([carregarScript('lib/jspdf.umd.min.js'), carregarBrasao()]).then(function () {
     var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), primeira = true;
-    var hoje = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
-    var dataTxt = p2(hoje.getDate()) + '/' + p2(hoje.getMonth() + 1) + '/' + hoje.getFullYear();
     var us = P.unidades.filter(function (u) { return ids ? ids.indexOf(u.id) >= 0 : (u.ativa || P.inscricoes.some(function (i) { return i.id === u.id; })); });
     us.forEach(function (u) {
       if (!primeira) doc.addPage(); primeira = false;
       var l = P.inscricoes.filter(function (i) { return i.id === u.id; }).sort(porNome), y = 14, cor = hexRgb(corUD(u.id));
       var cabecalho = function (cont) {
-        y = 14;
-        if (!cont) {
-          if (brasao) { doc.addImage(brasao, 'JPEG', 96, y, 18, 18); y += 21; }
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-          doc.text('MINISTÉRIO DA EDUCAÇÃO', 105, y, { align:'center' }); y += 4.5;
-          doc.setFont('helvetica', 'normal');
-          doc.text('INSTITUTO FEDERAL DO TOCANTINS – CAMPUS ' + String(P.config.campus || 'Gurupi').toUpperCase(), 105, y, { align:'center' }); y += 4.5;
-          doc.text('GERÊNCIA DE ENSINO', 105, y, { align:'center' }); y += 8;
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
-          doc.text('UNIDADES DIVERSIFICADAS ' + P.config.semestre + ' – ESTUDANTES INSCRITOS', 105, y, { align:'center' }); y += 6;
-        }
+        y = cont ? 14 : cabecalhoOficial(doc, 'ESTUDANTES INSCRITOS');
         doc.setFillColor(cor[0], cor[1], cor[2]); doc.setTextColor(255, 255, 255);
         var tl = doc.splitTextToSize(u.titulo + (cont ? ' (continuação)' : ''), 170), alt = tl.length * 6 + 5;
         doc.roundedRect(20, y, 170, alt, 2, 2, 'F'); doc.setFontSize(13); doc.text(tl, 25, y + 7); y += alt + 6;
@@ -493,11 +644,7 @@ function pdfListas(ids) {
         y += 6.4;
       });
     });
-    var n = doc.getNumberOfPages();
-    for (var pg = 1; pg <= n; pg++) {
-      doc.setPage(pg); doc.setFontSize(8); doc.setTextColor(120, 128, 124);
-      doc.text('Gerado em ' + dataTxt + ' · página ' + pg + ' de ' + n, 105, 291, { align:'center' });
-    }
+    rodapes(doc);
     return doc;
   });
 }
