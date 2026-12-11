@@ -392,7 +392,7 @@ function abaInscricoes() {
       l.length ? h('div', { class:'rolagem' }, [h('table', { class:'t' }, [h('tr', {}, [h('th', { text:'Nº' }), h('th', { text:'Nome' }), h('th', { text:'Curso' }), h('th', { text:'Série' }), h('th', { text:'Matrícula' }), h('th', { text:'Quando' }), h('th', {})])]
         .concat(l.map(function (i, k) {
           return h('tr', {}, [h('td', { text: String(k + 1) }), h('td', { text: i.nome }), h('td', { text: i.curso }), h('td', { text: i.serie ? i.serie + 'ª' : '' }), h('td', { text: i.matricula }),
-            h('td', { class:'sub', text: i.data + (i.por === 'gestor' ? ' (gestor)' : '') }),
+            h('td', { class:'sub', text: i.data + (i.por === 'gestor' ? ' (gestor)' : i.por === 'aluno (troca)' ? ' (trocou)' : '') }),
             h('td', {}, [h('button', { class:'btn sec peq', text:'Remover', onclick: function (ev) { remover(i, ev.target); } })])]);
         })))]) : h('p', { class:'sub', text:'Nenhum inscrito.' }),
       h('button', { class:'btn sec peq', style:'margin-top:8px', text:'PDF desta unidade', onclick: function (ev) { ocupado(ev.target, 'Gerando…', pdfListas([u.id])).then(function (doc) { baixar(doc.output('blob'), nomeArquivo(u.titulo) + '.pdf'); }).catch(falha); } })]);
@@ -539,9 +539,18 @@ function abaConfig() {
     sit.appendChild(h('button', { 'data-v': o[0], text: o[1], onclick: function () { valSit = o[0]; pintar(); } }));
   });
   pintar();
+  // só aparece se o servidor (Apps Script) já souber fazer a troca
+  var trocaUD = c.troca === undefined ? null : h('div', { class:'seg troca' }), valTroca = c.troca;
+  var pintarTroca = function () { Array.prototype.forEach.call(trocaUD.children, function (b) { b.className = b.getAttribute('data-v') === String(valTroca) ? 'on' : ''; }); };
+  if (trocaUD) {
+    [[true, 'Permitida'], [false, 'Não permitida']].forEach(function (o) {
+      trocaUD.appendChild(h('button', { 'data-v': String(o[0]), text: o[1], onclick: function () { valTroca = o[0]; pintarTroca(); } }));
+    });
+    pintarTroca();
+  }
   var salvar = h('button', { class:'btn', text:'Salvar' });
   salvar.onclick = function () {
-    var n = { situacao: valSit }; Object.keys(f).forEach(function (k) { n[k] = f[k].value.trim(); });
+    var n = { situacao: valSit, troca: valTroca }; Object.keys(f).forEach(function (k) { n[k] = f[k].value.trim(); });
     ocupado(salvar, 'Salvando…', chamar('salvarConfig', { config: n })).then(function () { aviso('Configurações salvas.'); return abrirPainel(); }).catch(falha);
   };
   var a1 = h('input', { type:'password', placeholder:'Senha atual' }), a2 = h('input', { type:'password', placeholder:'Senha nova (8+ caracteres)' });
@@ -552,6 +561,8 @@ function abaConfig() {
     h('div', { class:'grade' }, [campo('inicio', 'Início das inscrições', 'dd/mm/aaaa hh:mm (hora do Tocantins)'), campo('fim', 'Fim das inscrições', 'dd/mm/aaaa hh:mm')]),
     h('label', { text:'Situação das inscrições' }), sit,
     h('p', { class:'sub', style:'margin-top:6px', text:'"Pelas datas" abre e fecha sozinho. "Aberta agora" e "Fechada" ignoram as datas (útil para testar ou prorrogar).' }),
+    trocaUD ? h('label', { text:'Troca de unidade pelo aluno' }) : null, trocaUD,
+    trocaUD ? h('p', { class:'sub', style:'margin-top:6px', text:'Permitida: com as inscrições abertas, o aluno pode passar para outra unidade que tenha vaga. A vaga antiga fica livre na hora.' }) : null,
     salvar]),
     h('div', { class:'cartao' }, [h('h3', { text:'Senha do gestor' }), a1, h('div', { style:'height:8px' }), a2, trocar])]);
 }

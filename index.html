@@ -22,9 +22,10 @@
 <script src="comum.js?v=20261210"></script>
 <script>
 /* Página dos alunos: vitrine das unidades (sempre aberta) + inscrição no período (matrícula e data de nascimento).
- * Cada aluno escolhe uma única unidade; o servidor confere vagas, série e curso na hora de gravar. */
+ * Cada aluno fica numa única unidade (com as inscrições abertas pode trocar, se o servidor avisar `troca`);
+ * o servidor confere vagas, série e curso na hora de gravar. */
 var D = null;                    // resposta de 'inicio': período, estado e unidades
-var S = { matricula: '', nasc: '', aluno: null, inscricao: null, unidades: null };
+var S = { matricula: '', nasc: '', aluno: null, inscricao: null, unidades: null, troca: false };
 var FILTRO = { dia: '', hora: '', so: '' };   // so: '' | 'vagas' | 'minhas'; os três se combinam
 function limparFiltro(so) { FILTRO = { dia: '', hora: '', so: so || '' }; }
 var DIF = 0;                     // relógio do servidor - relógio do celular
@@ -72,7 +73,7 @@ function programarAtualizacao() {
     var p = S.aluno ? api('entrar', { matricula: S.matricula, nasc: S.nasc }) : api('inicio');
     p.then(function (r) {
       if (r.erro) return;
-      if (S.aluno) { S.unidades = r.unidades; S.inscricao = r.inscricao; D.estado = r.estado; }
+      if (S.aluno) { S.unidades = r.unidades; S.inscricao = r.inscricao; S.troca = r.troca; D.estado = r.estado; }
       else { var est = D.estado; D = r; DIF = r.agora - Date.now(); if (est !== r.estado) { desenhar(); return; } }
       desenharVitrine();
     }).catch(function () {});
@@ -110,7 +111,9 @@ function hero() {
   if (alvo) { tick(); relogioTimer = setInterval(tick, 1000); }
   return h('div', { class:'hero' }, [
     h('h2', { text: titulo }), h('p', { text: linha }),
-    h('p', { style:'font-size:.9rem', text:'Cada estudante escolhe apenas UMA unidade. Depois de confirmada, a escolha não pode ser trocada pelo site.' }),
+    h('p', { style:'font-size:.9rem', text: D.troca
+      ? 'Cada estudante fica em apenas UMA unidade. Com as inscrições abertas, dá para trocar por outra que tenha vaga.'
+      : 'Cada estudante escolhe apenas UMA unidade. Depois de confirmada, a escolha não pode ser trocada pelo site.' }),
     alvo ? h('div', { class:'faixa', text: est === 'antes' ? 'Faltam para abrir' : 'Faltam para encerrar' }) : null,
     alvo ? relogio : null,
     est !== 'antes' ? h('button', { class:'btn', text: est === 'aberta' ? 'Fazer minha inscrição' : 'Consultar minha inscrição', onclick: function () { telaLogin(); } }) : null
@@ -123,7 +126,10 @@ function cartaoAluno() {
     h('div', { class:'avatar', text: primeiro.charAt(0).toUpperCase() }),
     h('div', {}, [h('h2', { style:'margin:0', text:'Olá, ' + primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase() + '!' }),
                   h('div', { class:'sub', text: a.curso + (a.serie ? ' · ' + a.serie + 'ª série' : '') })])])];
-  if (S.inscricao) nos.push(comprovante(S.inscricao, false));
+  if (S.inscricao) {
+    nos.push(comprovante(S.inscricao, false));
+    if (podeTrocar()) nos.push(h('p', { class:'nao-imprime', style:'margin-top:12px', text:'Quer mudar? Toque em outra unidade com vaga, aqui embaixo, para trocar. Dá para fazer isso até ' + D.fim + '.' }));
+  }
   else if (D.estado === 'aberta') nos.push(h('p', { style:'margin-top:12px', text:'Escolha UMA unidade abaixo. As unidades em cinza não são para a sua série ou curso; as esgotadas não têm mais vaga.' }));
   else nos.push(h('div', { class:'alerta-forte', text:'Você não fez inscrição em nenhuma unidade. O período terminou em ' + D.fim + '. Procure a Gerência de Ensino.' }));
   nos.push(h('div', { class:'linha2 nao-imprime', style:'margin-top:4px' }, [
@@ -131,6 +137,9 @@ function cartaoAluno() {
     h('button', { class:'btn sec', text:'Sair', onclick: sair })]));
   return h('div', { class:'cartao' }, nos);
 }
+
+/** Já inscrito, com as inscrições abertas e a troca permitida pela Gerência. */
+function podeTrocar() { return !!(S.aluno && S.inscricao && S.troca && D.estado === 'aberta'); }
 
 function comprovante(i, festa) {
   var u = (unidadesVisiveis() || []).filter(function (x) { return x.id === i.id; })[0] || {};
@@ -221,6 +230,9 @@ function detalhe(u) {
     if (!S.aluno) acao = h('button', { class:'btn', text:'Quero esta! Fazer minha inscrição', onclick: function () { fecharModal(); telaLogin(u.id); } });
     else if (podeEscolher) acao = h('button', { class:'btn', text:'Escolher esta unidade', onclick: function () { confirmar(u); } });
     else acao = h('div', { class:'alerta-forte', text: u.motivo || 'Esta unidade não tem mais vagas.' });
+  } else if (podeTrocar() && S.inscricao.id !== u.id) {
+    if (!u.motivo && u.restantes > 0) acao = h('button', { class:'btn', text:'Trocar para esta unidade', onclick: function () { confirmar(u); } });
+    else acao = h('div', { class:'alerta-forte', text: u.motivo || 'Esta unidade não tem mais vagas.' });
   }
   abrirModal([
     h('div', { class:'det-capa', style: capaUD(u.id) }, [h('div', { class:'emoji', text: u.icone || '📘' }),
@@ -262,11 +274,11 @@ function telaLogin(depois, erro) {
     api('entrar', { matricula: m, nasc: n }).then(function (r) {
       botao.disabled = false; botao.textContent = 'Entrar';
       if (r.erro) { erroEl.textContent = r.erro; erroEl.hidden = false; return; }
-      S.matricula = m; S.nasc = n; S.aluno = r.aluno; S.inscricao = r.inscricao; S.unidades = r.unidades; D.estado = r.estado;
+      S.matricula = m; S.nasc = n; S.aluno = r.aluno; S.inscricao = r.inscricao; S.unidades = r.unidades; S.troca = r.troca; D.estado = r.estado;
       fecharModal(); limparFiltro(!r.inscricao && r.estado === 'aberta' ? 'minhas' : '');
       desenhar(); window.scrollTo(0, 0);
       var u = depois && S.unidades.filter(function (x) { return x.id === depois; })[0];
-      if (u && !S.inscricao) detalhe(u);
+      if (u && (!S.inscricao || (podeTrocar() && S.inscricao.id !== u.id))) detalhe(u);
     }).catch(function (e) { botao.disabled = false; botao.textContent = 'Entrar'; erroEl.textContent = msgErro(e); erroEl.hidden = false; });
   };
   botao.onclick = entrar;
@@ -283,40 +295,49 @@ function telaLogin(depois, erro) {
   setTimeout(function () { (S.matricula ? nasc : mat).focus(); }, 50);
 }
 
-function sair() { S = { matricula: '', nasc: '', aluno: null, inscricao: null, unidades: null }; limparFiltro(); carregar(); }
+function sair() { S = { matricula: '', nasc: '', aluno: null, inscricao: null, unidades: null, troca: false }; limparFiltro(); carregar(); }
 
 /* ---------------- confirmar e gravar ---------------- */
-function confirmar(u, erro) {
-  var botao = h('button', { class:'btn', text:'Confirmar minha inscrição' });
-  var erroEl = h('div', { class:'erro', hidden: !erro, text: erro || '' });
+/** Confirma a primeira escolha ou, para quem já está inscrito, a troca. */
+function confirmar(u) {
+  var atual = S.inscricao;                 // preenchido = é uma troca
+  var rotulo = atual ? 'Confirmar a troca' : 'Confirmar minha inscrição';
+  var botao = h('button', { class:'btn', text: rotulo });
+  var erroEl = h('div', { class:'erro', hidden: true });
   botao.onclick = function () {
     botao.disabled = true; botao.textContent = 'Enviando…'; erroEl.hidden = true;
-    enviar(u, 0, function (r) {
-      if (r.ok) { S.inscricao = r.inscricao; fecharModal(); limparFiltro(); desenhar(); window.scrollTo(0, 0); festa(); return; }
-      botao.disabled = false; botao.textContent = 'Confirmar minha inscrição';
+    enviar(atual ? 'trocar' : 'inscrever', u, 0, function (r) {
+      if (r.ok) { S.inscricao = r.inscricao; fecharModal(); limparFiltro(); desenhar(); window.scrollTo(0, 0); festa(); atualizarAluno(); return; }
+      botao.disabled = false; botao.textContent = rotulo;
       erroEl.textContent = r.erro; erroEl.hidden = false;
       if (r.inscricao) { S.inscricao = r.inscricao; botao.hidden = true; desenhar(); }
       if (r.esgotou) { botao.hidden = true; atualizarAluno(); }
     });
   };
+  var alerta = atual
+    ? ['Você vai sair de ', h('b', { text: atual.unidade }), ' e entrar em ', h('b', { text: u.titulo }),
+       '. Sua vaga na unidade atual ficará livre para outro estudante, e pode não haver vaga se quiser voltar.']
+    : [h('b', { text:'Atenção: ' }), S.troca
+        ? 'cada estudante fica em apenas uma unidade. Com as inscrições abertas, você pode trocar por outra que tenha vaga.'
+        : 'cada estudante pode se inscrever em apenas uma unidade. Depois de confirmar, não é possível trocar pelo site.'];
   abrirModal([
     h('div', { class:'det-capa', style: capaUD(u.id) }, [h('div', { class:'emoji', text: u.icone || '📘' }),
       h('div', {}, [h('h2', { text: u.titulo }), h('p', { text: (u.dia || '') + (u.horario ? ', ' + u.horario : '') })])]),
-    h('h2', { text:'Confirma a sua escolha?' }),
-    h('div', { class:'alerta-forte' }, [h('b', { text:'Atenção: ' }), 'cada estudante pode se inscrever em apenas uma unidade. Depois de confirmar, não é possível trocar pelo site.']),
+    h('h2', { text: atual ? 'Confirma a troca?' : 'Confirma a sua escolha?' }),
+    h('div', { class:'alerta-forte' }, alerta),
     h('p', { text: S.aluno.nome + ' · ' + S.aluno.curso + (S.aluno.serie ? ' · ' + S.aluno.serie + 'ª série' : '') }),
     erroEl, botao,
-    h('button', { class:'btn sec', text:'Voltar e pensar melhor', onclick: function () { fecharModal(); } })
+    h('button', { class:'btn sec', text: atual ? 'Ficar onde estou' : 'Voltar e pensar melhor', onclick: function () { fecharModal(); } })
   ]);
 }
 
-/** Envia a inscrição. Se a internet ou o servidor falharem, tenta de novo sozinho (o servidor não duplica). */
-function enviar(u, tentativa, fim) {
-  api('inscrever', { matricula: S.matricula, nasc: S.nasc, unidade: u.id }).then(function (r) {
-    if (r.ocupado && tentativa < 4) { setTimeout(function () { enviar(u, tentativa + 1, fim); }, 1500 + Math.random() * 2500); return; }
+/** Envia a inscrição ou a troca. Se a internet ou o servidor falharem, tenta de novo sozinho (o servidor não duplica). */
+function enviar(acao, u, tentativa, fim) {
+  api(acao, { matricula: S.matricula, nasc: S.nasc, unidade: u.id }).then(function (r) {
+    if (r.ocupado && tentativa < 4) { setTimeout(function () { enviar(acao, u, tentativa + 1, fim); }, 1500 + Math.random() * 2500); return; }
     fim(r);
   }).catch(function (e) {
-    if (tentativa < 1) { setTimeout(function () { enviar(u, tentativa + 1, fim); }, 2000 + Math.random() * 2000); return; }
+    if (tentativa < 1) { setTimeout(function () { enviar(acao, u, tentativa + 1, fim); }, 2000 + Math.random() * 2000); return; }
     fim({ erro: msgErro(e) + ' Antes de tentar de novo, toque em Sair e entre outra vez para ver se a inscrição já foi gravada.' });
   });
 }
@@ -324,7 +345,7 @@ function enviar(u, tentativa, fim) {
 function atualizarAluno() {
   api('entrar', { matricula: S.matricula, nasc: S.nasc }).then(function (r) {
     if (r.erro) return;
-    S.unidades = r.unidades; S.inscricao = r.inscricao; desenharVitrine();
+    S.unidades = r.unidades; S.inscricao = r.inscricao; S.troca = r.troca; desenharVitrine();
   }).catch(function () {});
 }
 
