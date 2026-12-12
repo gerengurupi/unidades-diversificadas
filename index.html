@@ -125,12 +125,11 @@ function sobreUD() {
   var fato = function (rotulo, valor) { return h('div', {}, [h('span', { text: rotulo }), h('b', { text: valor })]); };
   return h('div', { class:'cartao sobre-ud' }, [
     h('h2', { style:'margin-top:0', text:'O que é uma Unidade Diversificada?' }),
-    h('p', {}, ['É a parte do seu curso técnico integrado que ', h('b', { text:'você escolhe' }), '. A cada semestre o campus monta um catálogo com temas que vão além das disciplinas de sempre, como línguas, tecnologia, ciências, cultura e saúde.']),
-    h('p', { text:'É a sua chance de aprender algo novo, reforçar o que precisa e descobrir do que você gosta.' }),
+    h('p', { text:'É uma disciplina do seu curso técnico integrado que você escolhe. A cada semestre o campus monta um catálogo, com temas que completam os estudos e se ligam à nossa realidade: cultura, economia, meio ambiente e vida em sociedade.' }),
     h('div', { class:'fichinha' }, [
-      fato('Por semestre', '1 unidade'), fato('Cada unidade', '30 horas'),
+      fato('Quantas', '1 por semestre'), fato('Cada uma', '30 horas'),
       fato('Em cada série', '2 unidades'), fato('No curso todo', '6 unidades')]),
-    h('p', { class:'sub', style:'margin-bottom:0', text:'Espanhol e Libras são sempre ofertados. Uma unidade que você já cursou não pode ser feita de novo.' })
+    h('p', { class:'sub', style:'margin-bottom:0', text:'Espanhol e Libras são sempre ofertados como Unidades Diversificadas.' })
   ]);
 }
 
