@@ -7,7 +7,7 @@
 <title>Unidades Diversificadas – IFTO Campus Gurupi</title>
 <meta name="description" content="Conheça as unidades diversificadas do semestre e faça sua inscrição.">
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="comum.css?v=20261212c">
+<link rel="stylesheet" href="comum.css?v=20261212d">
 </head>
 <body>
 <header class="topo">
@@ -111,12 +111,13 @@ function hero() {
   if (alvo) { tick(); relogioTimer = setInterval(tick, 1000); }
   return h('div', { class:'hero' }, [
     h('h2', { text: titulo }), h('p', { text: linha }),
-    h('p', { style:'font-size:.9rem', text: D.troca
+    h('p', { style:'font-size:.82rem', text: D.troca
       ? 'Cada estudante fica em apenas UMA unidade. Com as inscrições abertas, dá para trocar por outra que tenha vaga.'
       : 'Cada estudante escolhe apenas UMA unidade. Depois de confirmada, a escolha não pode ser trocada pelo site.' }),
-    alvo ? h('div', { class:'faixa', text: est === 'antes' ? 'Faltam para abrir' : 'Faltam para encerrar' }) : null,
-    alvo ? relogio : null,
-    est !== 'antes' ? h('button', { class:'btn', text: est === 'aberta' ? 'Fazer minha inscrição' : 'Consultar minha inscrição', onclick: function () { telaLogin(); } }) : null
+    h('div', { class:'hero-acao' }, [
+      alvo ? h('div', { class:'faixa', text: est === 'antes' ? 'Faltam para abrir' : 'Faltam para encerrar' }) : null,
+      alvo ? relogio : null,
+      est !== 'antes' ? h('button', { class:'btn', text: est === 'aberta' ? 'Fazer minha inscrição' : 'Consultar minha inscrição', onclick: function () { telaLogin(); } }) : null])
   ]);
 }
 
