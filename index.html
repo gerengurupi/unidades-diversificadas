@@ -87,7 +87,7 @@ function unidadesVisiveis() { return S.aluno ? S.unidades : D.unidades; }
 var vitrineEl = null, filtrosEl = null;
 function desenhar() {
   vitrineEl = h('div', { class:'vitrine' }); filtrosEl = h('div', { class:'nao-imprime' });
-  tela([S.aluno ? cartaoAluno() : hero(), filtrosEl, vitrineEl,
+  tela([S.aluno ? cartaoAluno() : hero(), S.aluno ? null : sobreUD(), filtrosEl, vitrineEl,
         h('p', { class:'sub', style:'margin-top:16px;text-align:center', text:'Toque numa unidade para ver tudo sobre ela.' })]);
   desenharVitrine();
 }
@@ -117,6 +117,19 @@ function hero() {
     alvo ? h('div', { class:'faixa', text: est === 'antes' ? 'Faltam para abrir' : 'Faltam para encerrar' }) : null,
     alvo ? relogio : null,
     est !== 'antes' ? h('button', { class:'btn', text: est === 'aberta' ? 'Fazer minha inscrição' : 'Consultar minha inscrição', onclick: function () { telaLogin(); } }) : null
+  ]);
+}
+
+/** O que é a UD: texto da seção "Base Diversificada" dos projetos dos cursos técnicos integrados (PPC). */
+function sobreUD() {
+  var fato = function (rotulo, valor) { return h('div', {}, [h('span', { text: rotulo }), h('b', { text: valor })]); };
+  return h('div', { class:'cartao sobre-ud' }, [
+    h('h2', { style:'margin-top:0', text:'O que é uma Unidade Diversificada?' }),
+    h('p', { text:'É uma disciplina do seu curso técnico integrado que você escolhe. A cada semestre o campus monta um catálogo, com temas que completam os estudos e se ligam à nossa realidade: cultura, economia, meio ambiente e vida em sociedade.' }),
+    h('div', { class:'fichinha' }, [
+      fato('Quantas', '1 por semestre'), fato('Cada uma', '30 horas'),
+      fato('Em cada série', '60 horas'), fato('No curso todo', '180 horas')]),
+    h('p', { class:'sub', style:'margin-bottom:0', text:'Espanhol e Libras são sempre ofertados como Unidades Diversificadas.' })
   ]);
 }
 
