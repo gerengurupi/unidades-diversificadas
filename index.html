@@ -338,6 +338,8 @@ function confirmar(u) {
       h('div', {}, [h('h2', { text: u.titulo }), h('p', { text: (u.dia || '') + (u.horario ? ', ' + u.horario : '') })])]),
     h('h2', { text: atual ? 'Confirma a troca?' : 'Confirma a sua escolha?' }),
     h('div', { class:'alerta-forte' }, alerta),
+    h('div', { class:'alerta-forte ja-cursou' }, [h('b', { text:'Já fez esta unidade antes? ' }),
+      'Quem já cursou uma Unidade Diversificada não pode fazê-la de novo. Se você já cursou "' + u.titulo + '", volte e escolha outra.']),
     h('p', { text: S.aluno.nome + ' · ' + S.aluno.curso + (S.aluno.serie ? ' · ' + S.aluno.serie + 'ª série' : '') }),
     erroEl, botao,
     h('button', { class:'btn sec', text: atual ? 'Ficar onde estou' : 'Voltar e pensar melhor', onclick: function () { fecharModal(); } })
