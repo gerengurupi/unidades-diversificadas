@@ -205,6 +205,7 @@ ul.aprender li::before { content:"✓"; position:absolute; left:4px; color:var(-
 .confete { position:fixed; top:-12px; width:10px; height:14px; z-index:60; pointer-events:none; animation:cai linear forwards; }
 @keyframes cai { to { transform:translateY(105vh) rotate(720deg); } }
 .alerta-forte { background:#fff4e0; border:1px solid #f0cf8f; color:#6b4100; border-radius:12px; padding:12px 14px; margin:12px 0; }
+.alerta-forte.ja-cursou { background:#fde8e8; border:2px solid #cd191e; border-left-width:8px; color:#8c0f13; }
 
 /* área do gestor: unidades */
 .form-ud label { margin-top:10px; }
