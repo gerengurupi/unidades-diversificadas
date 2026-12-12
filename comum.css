@@ -206,6 +206,16 @@ ul.aprender li::before { content:"✓"; position:absolute; left:4px; color:var(-
 @keyframes cai { to { transform:translateY(105vh) rotate(720deg); } }
 .alerta-forte { background:#fff4e0; border:1px solid #f0cf8f; color:#6b4100; border-radius:12px; padding:12px 14px; margin:12px 0; }
 .alerta-forte.ja-cursou { background:#fde8e8; border:2px solid #cd191e; border-left-width:8px; color:#8c0f13; }
+/* quadro "O que é uma Unidade Diversificada?": quadrinhos com as cores dos cartões das unidades */
+.cartao.sobre-ud { border-top:6px solid #2f9e41; }
+.sobre-ud h2 { color:#1e6b2c; }
+.sobre-ud .fichinha div { color:#fff; border-radius:12px; padding:12px 14px; }
+.sobre-ud .fichinha div:nth-child(1) { background:linear-gradient(135deg,#2f9e41,#27853a); }
+.sobre-ud .fichinha div:nth-child(2) { background:linear-gradient(135deg,#1f7a8c,#186170); }
+.sobre-ud .fichinha div:nth-child(3) { background:linear-gradient(135deg,#3c6fc9,#3059a3); }
+.sobre-ud .fichinha div:nth-child(4) { background:linear-gradient(135deg,#7b4fa8,#633f88); }
+.sobre-ud .fichinha span { color:rgba(255,255,255,.92); }
+.sobre-ud .fichinha b { color:#fff; font-size:1.2rem; }
 
 /* área do gestor: unidades */
 .form-ud label { margin-top:10px; }
